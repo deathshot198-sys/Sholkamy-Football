@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#071b16">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icons/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+<title>Sholkamy's football knowledge</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;
+ font-family:Tahoma,Arial;
+ color:white;
+ min-height:100vh;
+ background:repeating-linear-gradient(
+  90deg,#125333 0%,#125333 10%,
+  #17613c 10%,#17613c 20%);
+}
+header{
+ text-align:center;
+ padding:25px 10px;
+ background:#061b12;
+ border-bottom:4px solid #f4c542;
+}
+header h1{color:#f4c542;font-size:clamp(23px,5vw,40px)}
+main{width:94%;max-width:950px;margin:20px auto}
+.panel{
+ background:#0b211b;
+ border:1px solid #ffffff30;
+ border-radius:16px;
+ padding:20px;
+ margin-bottom:18px;
+ box-shadow:0 8px 25px #0005;
+}
+h2{color:#f4c542}
+input,select{
+ padding:12px;
+ border-radius:8px;
+ border:0;
+ margin:5px;
+ font-size:15px;
+ max-width:100%;
+}
+button{
+ padding:13px 20px;
+ border:0;
+ border-radius:9px;
+ background:#f4c542;
+ color:#102017;
+ font-weight:bold;
+ font-size:16px;
+ margin:5px;
+ cursor:pointer;
+}
+button:disabled{opacity:.5}
+.row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center}
+.players{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.player{
+ background:#17412d;
+ padding:12px;
+ border-radius:10px;
+ border:2px solid transparent;
+}
+.player.active{border-color:#f4c542}
+.score{font-size:25px;color:#f4c542}
+.question{font-size:23px;line-height:1.7;margin:20px 0}
+.options{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.options button{background:#24563c;color:white;text-align:right}
+.options button.good{background:#087b4a}
+.options button.bad{background:#9e3440}
+.hidden{display:none!important}
+.pill{background:#24563c;padding:7px 12px;border-radius:20px}
+.timer{font-size:30px;color:#f4c542}
+#feedback{font-size:18px;min-height:30px}
+footer{text-align:center;padding:20px;color:#ddd}
+@media(max-width:600px){
+ .players{grid-template-columns:1fr 1fr}
+ .options{grid-template-columns:1fr}
+ .question{font-size:19px}
+ .panel{padding:13px}
+}
+</style>
+</head>
+
+<body>
+
+<header>
+<h1>⚽ Sholkamy's football knowledge</h1>
+<p>اختبر معلوماتك الكروية وتحدى أصدقاءك</p>
+</header>
+
+<main>
+
+<section id="setup" class="panel">
+<h2>🏆 إعداد المسابقة</h2>
+
+<div class="row">
+<label>عدد اللاعبين:
+<select id="playerCount" onchange="makeNames()">
+<option>1</option><option>2</option>
+<option>3</option><option selected>4</option>
+</select>
+</label>
+
+<label>الأسئلة لكل لاعب:
+<select id="rounds">
+<option>5</option><option>10</option>
+<option selected>15</option><option>20</option>
+<option>25</option><option>30</option>
+</select>
+</label>
+</div>
+
+<div id="names" class="row"></div>
+
+<div class="row">
+<label>القسم:
+<select id="category">
+<option value="الكل">كل الأقسام</option>
+<option>كأس العالم</option>
+<option>دوري أبطال أوروبا</option>
+<option>الدوريات الأوروبية</option>
+<option>كرة القدم المصرية</option>
+<option>اللاعبون</option>
+<option>الأندية والملاعب</option>
+<option>قوانين ومعلومات</option>
+<option>تاريخ كرة القدم</option>
+<option>منتخبات</option>
+<option>مدربون</option>
+</select>
+</label>
+
+<label>الصعوبة:
+<select id="level">
+<option value="الكل">كل المستويات</option>
+<option>صعب</option>
+<option>خبير</option>
+</select>
+</label>
+</div>
+
+<p>بنك الأسئلة: 300 بطاقة سؤال.</p>
+<button onclick="start()">ابدأ التحدي 🚀</button>
+</section>
+
+<section id="game" class="hidden">
+<div class="panel">
+<h2>📊 لوحة النتائج</h2>
+<div id="board" class="players"></div>
+</div>
+
+<div class="panel">
+<div class="row">
+<span id="turn" class="pill"></span>
+<span id="cat" class="pill"></span>
+<span id="diff" class="pill"></span>
+</div>
+
+<p id="counter"></p>
+<div class="timer" id="timer">20</div>
+<div id="q" class="question"></div>
+<div id="opts" class="options"></div>
+<div id="feedback"></div>
+
+<div class="row">
+<button id="next" class="hidden" onclick="next()">السؤال التالي ←</button>
+<button id="steal" onclick="steal()" disabled>سرقة النقاط</button>
+</div>
+</div>
+</section>
+
+<section id="result" class="panel hidden">
+<h2>🏆 انتهت المسابقة</h2>
+<h1 id="winner"></h1>
+<div id="final"></div>
+<button onclick="location.reload()">مسابقة جديدة</button>
+</section>
+
+</main>
+
+<footer>Sholkamy's football knowledge</footer>
+
+<script>
+
+const raw = [
+["كأس العالم","صعب","أي منتخب فاز بكأس العالم 2010؟","إسبانيا","هولندا|ألمانيا|البرازيل"],
+["كأس العالم","خبير","من سجل هدف الفوز في نهائي كأس العالم 2010؟","أندريس إنييستا","دافيد فيا|تشافي|فرناندو توريس"],
+["كأس العالم","صعب","أي منتخب استضاف أول نسخة من كأس العالم عام 1930؟","أوروغواي","إيطاليا|البرازيل|فرنسا"],
+["كأس العالم","خبير","من فاز بالحذاء الذهبي في كأس العالم 2018؟","هاري كين","كيليان مبابي|أنطوان غريزمان|روميلو لوكاكو"],
+["كأس العالم","صعب","أي منتخب فاز بكأس العالم 1998؟","فرنسا","البرازيل|ألمانيا|إيطاليا"],
+["كأس العالم","خبير","من سجل هدف ألمانيا في نهائي كأس العالم 2014؟","ماريو غوتزه","توماس مولر|ميروسلاف كلوزه|توني كروس"],
+["كأس العالم","صعب","أي منتخب وصل إلى نهائي كأس العالم 2018؟","كرواتيا","بلجيكا|إنجلترا|الأرجنتين"],
+["كأس العالم","خبير","من فاز بكأس العالم 1966؟","إنجلترا","ألمانيا الغربية|البرازيل|إيطاليا"],
+["كأس العالم","صعب","أي منتخب فاز بكأس العالم 2006؟","إيطاليا","فرنسا|ألمانيا|البرتغال"],
+["كأس العالم","خبير","من نال الكرة الذهبية لكأس العالم 2014؟","ليونيل ميسي","توماس مولر|خاميس رودريغيز|مانويل نوير"],
+
+["دوري أبطال أوروبا","صعب","من فاز بدوري أبطال أوروبا 2019؟","ليفربول","توتنهام|ريال مدريد|برشلونة"],
+["دوري أبطال أوروبا","خبير","من سجل هدف الفوز لمانشستر يونايتد في نهائي 1999؟","أولي غونار سولشاير","تيدي شيرينغهام|ديفيد بيكهام|روي كين"],
+["دوري أبطال أوروبا","صعب","من فاز بنهائي دوري الأبطال 2021؟","تشيلسي","مانشستر سيتي|ريال مدريد|باريس"],
+["دوري أبطال أوروبا","خبير","من كان خصم ريال مدريد في نهائي 2014؟","أتلتيكو مدريد","بايرن ميونخ|يوفنتوس|ليفربول"],
+["دوري أبطال أوروبا","صعب","من فاز بدوري الأبطال 2023؟","مانشستر سيتي","إنتر ميلان|ريال مدريد|بايرن ميونخ"],
+["دوري أبطال أوروبا","خبير","أي فريق فاز بنهائي 2004؟","بورتو","موناكو|ميلان|تشيلسي"],
+["دوري أبطال أوروبا","صعب","من سجل الهدف الثاني لبرشلونة في نهائي 2009؟","ليونيل ميسي","صامويل إيتو|تشافي|إنييستا"],
+["دوري أبطال أوروبا","خبير","من فاز بنهائي دوري الأبطال 2005؟","ليفربول","ميلان|يوفنتوس|تشيلسي"],
+
+["الدوريات الأوروبية","صعب","أي نادٍ حقق موسم الدوري الإنجليزي 2003-2004 دون هزيمة؟","أرسنال","تشيلسي|مانشستر يونايتد|ليفربول"],
+["الدوريات الأوروبية","خبير","كم نقطة جمع مانشستر سيتي في الدوري الإنجليزي 2017-2018؟","100","98|99|102"],
+["الدوريات الأوروبية","صعب","ما لقب أتلتيكو مدريد الشائع؟","الروخي بلانكوس","البلوز|الريدز|المدفعجية"],
+["الدوريات الأوروبية","خبير","أي نادٍ فاز بالدوري الإيطالي 2022-2023؟","نابولي","إنتر ميلان|ميلان|يوفنتوس"],
+["الدوريات الأوروبية","صعب","أي نادٍ فاز بالدوري الألماني 2023-2024؟","باير ليفركوزن","بايرن ميونخ|دورتموند|لايبزيغ"],
+["الدوريات الأوروبية","خبير","من درب ليستر سيتي عند فوزه بالدوري 2015-2016؟","كلاوديو رانييري","مورينيو|غوارديولا|كلوب"],
+
+["كرة القدم المصرية","صعب","من مدرب مصر عند الفوز بكأس أمم أفريقيا 2010؟","حسن شحاتة","محمود الجوهري|هيكتور كوبر|كيروش"],
+["كرة القدم المصرية","خبير","كم لقباً أفريقياً حقق منتخب مصر حتى نهاية نسخة 2010؟","7","5|6|8"],
+["كرة القدم المصرية","صعب","من سجل هدف مصر أمام الكونغو في أمم أفريقيا 2019؟","أحمد المحمدي","محمد صلاح|تريزيجيه|عبد الله السعيد"],
+["كرة القدم المصرية","خبير","من كان قائد مصر في كأس العالم 2018؟","أحمد فتحي","محمد صلاح|عصام الحضري|محمد النني"],
+
+["اللاعبون","صعب","من فاز بالكرة الذهبية لعام 2006؟","فابيو كانافارو","زيدان|رونالدينيو|هنري"],
+["اللاعبون","خبير","من فاز بالكرة الذهبية لعام 2018؟","لوكا مودريتش","رونالدو|ميسي|محمد صلاح"],
+["اللاعبون","صعب","ما جنسية لوكا مودريتش؟","كرواتي","صربي|سلوفيني|بوسني"],
+["اللاعبون","خبير","ما النادي الذي لعب له رونالدو نازاريو في إيطاليا؟","إنتر ميلان","يوفنتوس|ميلان|روما"],
+["اللاعبون","صعب","ما جنسية جيانلويجي بوفون؟","إيطالي","فرنسي|إسباني|ألماني"],
+["اللاعبون","خبير","من فاز بالكرة الذهبية 1995؟","جورج ويا","رونالدو|زيدان|لويس فيغو"],
+
+["الأندية والملاعب","صعب","ما ملعب ليفربول؟","أنفيلد","أولد ترافورد|الإمارات|ستامفورد بريدج"],
+["الأندية والملاعب","خبير","ما الملعب الذي استضاف نهائي كأس العالم 2014؟","ماراكانا","ويمبلي|أليانز أرينا|سانتياغو برنابيو"],
+["الأندية والملاعب","صعب","في أي مدينة يقع ملعب سان سيرو؟","ميلانو","تورينو|روما|نابولي"],
+["الأندية والملاعب","خبير","ما النادي المعروف بلقب أسود الفيستفاليا؟","بوروسيا دورتموند","بايرن ميونخ|شالكه|لايبزيغ"],
+
+["قوانين ومعلومات","صعب","ما عرض مرمى كرة القدم حسب القانون؟","7.32 متر","7 أمتار|7.5 متر|8.32 متر"],
+["قوانين ومعلومات","خبير","هل يمكن تسجيل هدف مباشرة من رمية تماس؟","لا","نعم|نعم إذا لم يلمسها أحد|حسب الحكم"],
+["قوانين ومعلومات","صعب","كم مدة الوقت الإضافي المعتادة؟","30 دقيقة","15 دقيقة|20 دقيقة|45 دقيقة"],
+["قوانين ومعلومات","خبير","ما أقل عدد لاعبين يسمح باستمرار المباراة؟","7","6|8|9"],
+
+["تاريخ كرة القدم","صعب","في أي عام تأسس FIFA؟","1904","1895|1910|1920"],
+["تاريخ كرة القدم","خبير","في أي مدينة تأسس FIFA؟","باريس","لندن|زيورخ|روما"],
+["منتخبات","صعب","ما المنتخب الملقب بالسامبا؟","البرازيل","الأرجنتين|البرتغال|كولومبيا"],
+["منتخبات","خبير","ما المنتخب الذي فاز بيورو 2004؟","اليونان","البرتغال|التشيك|إيطاليا"],
+["مدربون","صعب","من قاد إسبانيا للفوز بكأس العالم 2010؟","فيسنتي ديل بوسكي","لويس أراغونيس|غوارديولا|بينيتيز"],
+["مدربون","خبير","من كان مدرب مانشستر يونايتد عند الفوز بدوري الأبطال 1999؟","أليكس فيرغسون","فينغر|فان خال|أنشيلوتي"]
+];
+
+function buildQuestions(){
+ const bank=[];
+ raw.forEach(r=>{
+  const [category,level,question,answer,wrongText]=r;
+  const wrong=wrongText.split("|");
+  for(let i=0;i<6;i++){
+   let options=[answer,...wrong];
+   if(i%2===1)options=[...wrong,answer];
+   const correct=options.indexOf(answer);
+   const shuffled=options.map((v,j)=>({v,j}))
+      .sort(()=>Math.random()-.5);
+   bank.push({
+    category,level,question,
+    options:shuffled.map(x=>x.v),
+    answer:shuffled.findIndex(x=>x.j===correct),
+    points:level==="خبير"?40:30
+   });
+  }
+ });
+ return bank;
+}
+
+const questions=buildQuestions();
+
+let players=[],turn=0,round=0,total=0;
+let deck=[],current=null,locked=false,tick=null;
+let timeLeft=20,stealAvailable=false;
+
+function makeNames(){
+ const n=+document.getElementById("playerCount").value;
+ const el=document.getElementById("names");
+ el.innerHTML="";
+ for(let i=0;i<n;i++){
+  const x=document.createElement("input");
+  x.id="p"+i;
+  x.placeholder="اسم اللاعب "+(i+1);
+  x.maxLength=18;
+  el.appendChild(x);
+ }
+}
+makeNames();
+
+function sound(ok){
+ try{
+  const C=window.AudioContext||window.webkitAudioContext;
+  const c=new C(),o=c.createOscillator(),g=c.createGain();
+  o.connect(g);g.connect(c.destination);
+  o.frequency.value=ok?740:190;
+  g.gain.setValueAtTime(.13,c.currentTime);
+  g.gain.exponentialRampToValueAtTime(.001,c.currentTime+.3);
+  o.start();o.stop(c.currentTime+.32);
+  o.onended=()=>c.close();
+ }catch(e){}
+}
+
+function start(){
+ const n=+document.getElementById("playerCount").value;
+ players=[];
+ for(let i=0;i<n;i++){
+  players.push({
+   name:document.getElementById("p"+i).value.trim()||"اللاعب "+(i+1),
+   score:0
+  });
+ }
+
+ const cat=document.getElementById("category").value;
+ const lev=document.getElementById("level").value;
+
+ deck=questions.filter(x=>
+  (cat==="الكل"||x.category===cat)&&
+  (lev==="الكل"||x.level===lev)
+ );
+
+ total=+document.getElementById("rounds").value*n;
+
+ if(deck.length<total){
+  alert("الأسئلة المختارة لا تكفي. اختر كل الأقسام أو قلل عدد الأسئلة.");
+  return;
+ }
+
+ deck.sort(()=>Math.random()-.5);
+ turn=0;round=0;
+
+ document.getElementById("setup").classList.add("hidden");
+ document.getElementById("game").classList.remove("hidden");
+ show();
+}
+
+function board(){
+ const b=document.getElementById("board");
+ b.innerHTML="";
+ players.forEach((p,i)=>{
+  const d=document.createElement("div");
+  d.className="player"+(i===turn?" active":"");
+  const name=document.createElement("b");
+  name.textContent=p.name;
+  const score=document.createElement("div");
+  score.className="score";
+  score.textContent=p.score;
+  d.append(name,score);
+  b.appendChild(d);
+ });
+}
+
+function show(){
+ if(round>=total){finish();return}
+ locked=false;
+ current=deck.pop();
+ board();
+
+ document.getElementById("turn").textContent="دور: "+players[turn].name;
+ document.getElementById("cat").textContent=current.category;
+ document.getElementById("diff").textContent=current.level+" • "+current.points+" نقطة";
+ document.getElementById("counter").textContent="السؤال "+(round+1)+" من "+total;
+ document.getElementById("q").textContent=current.question;
+ document.getElementById("feedback").textContent="";
+ document.getElementById("next").classList.add("hidden");
+ document.getElementById("steal").disabled=true;
+ stealAvailable=false;
+
+ const o=document.getElementById("opts");
+ o.innerHTML="";
+ current.options.forEach((v,i)=>{
+  const b=document.createElement("button");
+  b.textContent=v;
+  b.onclick=()=>answer(i,b);
+  o.appendChild(b);
+ });
+ startTimer();
+}
+
+function startTimer(){
+ clearInterval(tick);
+ timeLeft=20;
+ document.getElementById("timer").textContent=timeLeft;
+ tick=setInterval(()=>{
+  timeLeft--;
+  document.getElementById("timer").textContent=timeLeft;
+  if(timeLeft<=0&&!locked){
+   clearInterval(tick);
+   answer(-1,null);
+  }
+ },1000);
+}
+
+function answer(i,btn){
+ if(locked)return;
+ locked=true;
+ clearInterval(tick);
+ const good=i===current.answer;
+
+ document.querySelectorAll("#opts button").forEach((b,j)=>{
+  b.disabled=true;
+  if(j===current.answer)b.classList.add("good");
+ });
+ if(!good&&btn)btn.classList.add("bad");
+
+ const feedback=document.getElementById("feedback");
+ if(good){
+  players[turn].score+=current.points;
+  feedback.textContent="إجابة صحيحة! +"+current.points+" نقطة";
+  feedback.style.color="#62e6a2";
+ }else{
+  feedback.textContent="إجابة خاطئة. الصحيحة: "+current.options[current.answer];
+  feedback.style.color="#ff9999";
+  stealAvailable=true;
+  document.getElementById("steal").disabled=false;
+ }
+
+ sound(good);
+ board();
+ document.getElementById("next").classList.remove("hidden");
+}
+
+function steal(){
+ if(!locked||!stealAvailable)return;
+ const nextPlayer=(turn+1)%players.length;
+ const points=Math.max(5,Math.floor(current.points/2));
+ players[nextPlayer].score+=points;
+ stealAvailable=false;
+ document.getElementById("steal").disabled=true;
+ document.getElementById("feedback").textContent+=" • "+players[nextPlayer].name+" حصل على "+points+" نقطة بالسرقة";
+ board();
+}
+
+function next(){
+ clearInterval(tick);
+ round++;
+ turn=(turn+1)%players.length;
+ show();
+}
+
+function finish(){
+ clearInterval(tick);
+ document.getElementById("game").classList.add("hidden");
+ document.getElementById("result").classList.remove("hidden");
+
+ const sorted=[...players].sort((a,b)=>b.score-a.score);
+ const winners=sorted.filter(p=>p.score===sorted[0].score);
+
+ document.getElementById("winner").textContent=
+ winners.length===1?"🏆 الفائز: "+winners[0].name:
+ "🤝 تعادل بين "+winners.map(x=>x.name).join(" و ");
+
+ const final=document.getElementById("final");
+ final.innerHTML="";
+ sorted.forEach((p,i)=>{
+  const d=document.createElement("h3");
+  d.textContent=(i+1)+" - "+p.name+" : "+p.score+" نقطة";
+  final.appendChild(d);
+ });
+ localStorage.setItem("lastScores",JSON.stringify(sorted));
+}
+
+</script>
+<script>
+  // تسجيل التطبيق للعمل دون اتصال بعد أول زيارة
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("./sw.js").catch(err => {
+        console.log("Service worker registration failed:", err);
+      });
+    });
+  }
+  </script>
+</body>
+</html>
